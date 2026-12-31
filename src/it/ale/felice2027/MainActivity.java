@@ -1,155 +1,116 @@
 package it.ale.felice2027;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.Context;
-import android.graphics.*;
+import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
-import android.view.MotionEvent;
-import android.view.View;
+import android.view.Gravity;
 import android.view.WindowManager;
-import java.util.ArrayList;
-import java.util.Random;
+import android.widget.Button;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import android.widget.Toast;
 
-/** Tocca lo schermo: cambia colore e compare un nuovo 2027. */
+/** Menu principale e passaggio tra festa e minigiochi. */
 public class MainActivity extends Activity {
+    private boolean inGioco;
+
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        setContentView(new Festa(this));
+        menu();
     }
 
-    static final class Scritta {
-        float x, y, size, angle, hue;
-        int stile, font;
+    private int dp(int v) {
+        return Math.round(v * getResources().getDisplayMetrics().density);
     }
 
-    static final class Festa extends View {
-        private final Random r = new Random();
-        private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final ArrayList<Scritta> scritte = new ArrayList<>();
-        private final Typeface[] fonts = {
-            Typeface.create("sans-serif-black", Typeface.NORMAL),
-            Typeface.create("serif", Typeface.BOLD_ITALIC),
-            Typeface.create("monospace", Typeface.BOLD),
-            Typeface.create("cursive", Typeface.BOLD),
-            Typeface.create("casual", Typeface.BOLD),
-            Typeface.create("sans-serif-thin", Typeface.NORMAL),
-            Typeface.create("sans-serif-condensed", Typeface.BOLD_ITALIC),
-            Typeface.create("serif-monospace", Typeface.NORMAL),
-        };
-        private float sfondo = -1;
+    private Button pulsante(String testo, int colore, Runnable azione) {
+        Button b = new Button(this);
+        b.setText(testo);
+        b.setAllCaps(false);
+        b.setTextSize(20);
+        b.setTextColor(Color.WHITE);
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(colore);
+        g.setCornerRadius(dp(28));
+        b.setBackground(g);
+        b.setOnClickListener(v -> azione.run());
+        return b;
+    }
 
-        Festa(Context c) {
-            super(c);
-            setLayerType(LAYER_TYPE_SOFTWARE, null);
-        }
+    private void menu() {
+        inGioco = false;
+        LinearLayout l = new LinearLayout(this);
+        l.setOrientation(LinearLayout.VERTICAL);
+        l.setGravity(Gravity.CENTER);
+        l.setPadding(dp(32), dp(40), dp(32), dp(24));
+        l.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                new int[] {0xFF4A148C, 0xFF0D47A1, 0xFF006064}));
 
-        private static int colore(float hue, float s, float v) {
-            return Color.HSVToColor(new float[] {(hue % 360 + 360) % 360, s, v});
-        }
+        ImageView logo = new ImageView(this);
+        logo.setImageResource(R.mipmap.ic_launcher);
+        l.addView(logo, new LinearLayout.LayoutParams(dp(150), dp(150)));
 
-        @Override
-        public boolean onTouchEvent(MotionEvent e) {
-            if (e.getActionMasked() != MotionEvent.ACTION_DOWN
-                    && e.getActionMasked() != MotionEvent.ACTION_POINTER_DOWN) return true;
-            int i = e.getActionIndex();
-            sfondo = (Math.max(sfondo, 0) + 60 + r.nextInt(240)) % 360;
-            Scritta s = new Scritta();
-            s.x = e.getX(i);
-            s.y = e.getY(i);
-            s.size = getWidth() * (0.14f + r.nextFloat() * 0.18f);
-            s.angle = r.nextInt(61) - 30;
-            s.hue = sfondo + 150 + r.nextInt(60);
-            s.stile = r.nextInt(5);
-            s.font = r.nextInt(fonts.length);
-            scritte.add(s);
-            if (scritte.size() > 25) scritte.remove(0);
-            performClick();
-            invalidate();
-            return true;
-        }
+        TextView titolo = new TextView(this);
+        titolo.setText("Felice 2027!");
+        titolo.setTextSize(36);
+        titolo.setTextColor(Color.WHITE);
+        titolo.setGravity(Gravity.CENTER);
+        titolo.setPadding(0, dp(12), 0, dp(20));
+        l.addView(titolo);
 
-        @Override
-        public boolean performClick() {
-            return super.performClick();
-        }
+        aggiungi(l, pulsante("🎆  Festa", 0xFFE91E63, () -> apri(new Festa(this))));
+        aggiungi(l, pulsante("🎈  Palloncini", 0xFFF57C00, () -> apri(new Palloncini(this))));
+        aggiungi(l, pulsante("🎯  Acchiappa il 2027", 0xFF2E7D32, () -> apri(new Acchiappa(this))));
+        aggiungi(l, pulsante("🃏  Memory", 0xFF7B1FA2, () -> apri(new Memory(this))));
+        aggiungi(l, pulsante("↺  Azzera i record", 0xFF546E7A, this::azzera));
+        setContentView(l);
+    }
 
-        @Override
-        protected void onDraw(Canvas c) {
-            float w = getWidth(), h = getHeight();
-            if (sfondo < 0) {
-                int[] arc = new int[7];
-                for (int i = 0; i < 7; i++) arc[i] = colore(i * 55, 0.85f, 1f);
-                p.setShader(new LinearGradient(0, 0, w, h, arc, null, Shader.TileMode.CLAMP));
-            } else {
-                p.setShader(new LinearGradient(0, 0, w, h, colore(sfondo, 0.9f, 0.95f),
-                        colore(sfondo + 50, 0.9f, 0.55f), Shader.TileMode.CLAMP));
-            }
-            c.drawRect(0, 0, w, h, p);
-            p.setShader(null);
+    private void aggiungi(LinearLayout l, Button b) {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, dp(58));
+        lp.topMargin = dp(12);
+        l.addView(b, lp);
+    }
 
-            Random fisso = new Random(scritte.size() * 31L + 7);
-            for (int i = 0; i < 120; i++) {
-                p.setColor(colore(fisso.nextInt(360), 0.7f, 1f));
-                c.drawCircle(fisso.nextFloat() * w, fisso.nextFloat() * h, 5 + fisso.nextInt(12), p);
-            }
+    private void azzera() {
+        new AlertDialog.Builder(this)
+                .setMessage("Cancellare tutti i record?")
+                .setNegativeButton("No", null)
+                .setPositiveButton("Sì", (d, w) -> {
+                    getSharedPreferences("record", Context.MODE_PRIVATE).edit().clear().apply();
+                    Toast.makeText(this, "Record azzerati", Toast.LENGTH_SHORT).show();
+                })
+                .show();
+    }
 
-            for (Scritta s : scritte) disegna(c, s);
+    private void apri(Gioco gioco) {
+        inGioco = true;
+        LinearLayout l = new LinearLayout(this);
+        l.setOrientation(LinearLayout.VERTICAL);
+        l.setBackgroundColor(Color.BLACK);
+        l.setPadding(0, dp(32), 0, 0); // foro della fotocamera
 
-            p.setTextAlign(Paint.Align.CENTER);
-            p.setTypeface(fonts[0]);
-            p.setColor(Color.WHITE);
-            p.setShadowLayer(16, 0, 4, Color.BLACK);
-            p.setTextSize(w * 0.085f);
-            c.drawText("Felice Anno Nuovo!", w / 2, h * 0.12f, p);
-            if (scritte.isEmpty()) {
-                p.setTextSize(w * 0.34f);
-                c.drawText("2027", w / 2, h * 0.52f, p);
-                p.setTextSize(w * 0.055f);
-                c.drawText("Tocca lo schermo \uD83C\uDF89", w / 2, h * 0.88f, p);
-            }
-            p.clearShadowLayer();
-        }
+        LinearLayout barra = new LinearLayout(this);
+        barra.setPadding(dp(8), dp(4), dp(8), dp(4));
+        LinearLayout.LayoutParams meta = new LinearLayout.LayoutParams(0, dp(48), 1);
+        meta.setMargins(dp(4), 0, dp(4), 0);
+        barra.addView(pulsante("←  Menu", 0xFF37474F, this::menu), meta);
+        barra.addView(pulsante("↺  Reset", 0xFFC62828, gioco::reset), new LinearLayout.LayoutParams(meta));
+        l.addView(barra);
+        l.addView(gioco, new LinearLayout.LayoutParams(-1, 0, 1));
+        setContentView(l);
+    }
 
-        private void disegna(Canvas c, Scritta s) {
-            c.save();
-            c.rotate(s.angle, s.x, s.y);
-            p.setTypeface(fonts[s.font]);
-            p.setTextSize(s.size);
-            p.setTextAlign(Paint.Align.CENTER);
-            int col = colore(s.hue, 0.9f, 1f);
-            float y = s.y + s.size * 0.35f;
-            p.setColor(col);
-            if (s.stile == 0) {
-                p.setShadowLayer(14, 8, 8, Color.BLACK);
-                c.drawText("2027", s.x, y, p);
-            } else if (s.stile == 1) {
-                p.setStyle(Paint.Style.STROKE);
-                p.setStrokeWidth(s.size * 0.06f);
-                p.setColor(Color.WHITE);
-                c.drawText("2027", s.x, y, p);
-            } else if (s.stile == 2) {
-                p.setShadowLayer(s.size * 0.25f, 0, 0, col);
-                c.drawText("2027", s.x, y, p);
-                p.setColor(Color.WHITE);
-                c.drawText("2027", s.x, y, p);
-            } else if (s.stile == 3) {
-                int[] arc = new int[6];
-                for (int i = 0; i < 6; i++) arc[i] = colore(s.hue + i * 60, 0.9f, 1f);
-                float m = p.measureText("2027") / 2;
-                p.setShader(new LinearGradient(s.x - m, y, s.x + m, y, arc, null, Shader.TileMode.CLAMP));
-                c.drawText("2027", s.x, y, p);
-            } else {
-                p.setColor(Color.BLACK);
-                for (int i = 12; i > 0; i -= 2) c.drawText("2027", s.x + i, y + i, p);
-                p.setColor(col);
-                c.drawText("2027", s.x, y, p);
-            }
-            p.setShader(null);
-            p.clearShadowLayer();
-            p.setStyle(Paint.Style.FILL);
-            c.restore();
-        }
+    @Override
+    @SuppressWarnings("deprecation")
+    public void onBackPressed() {
+        if (inGioco) menu();
+        else super.onBackPressed();
     }
 }
